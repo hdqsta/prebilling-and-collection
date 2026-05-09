@@ -1,0 +1,173 @@
+<?php
+
+namespace App\Http\Controllers\Sales;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use App\Models\Task;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use App\Models\LastPic; // Tambahkan ini
+use App\Models\ExtensionRequest; // Pastikan ini sudah ada
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\DB; // Tambahkan ini di bagian atas
+use Illuminate\Support\Facades\Storage;
+use App\Models\TaskFile;
+
+
+class TaskController extends Controller
+{
+    // Menampilkan daftar pekerjaan untuk Sales
+    public function index()
+    {
+        $tasks = Task::where('created_by', Auth::id())->get();
+         // Ambil permintaan perpanjangan yang tertunda
+        $extensionRequests = ExtensionRequest::where('status', 'Pending')
+            ->whereHas('task', function ($query) {
+                $query->where('created_by', Auth::id());
+            })
+            ->get();
+            
+        return view('sales.dashboard', compact('tasks', 'extensionRequests'));
+    }
+
+    // Menampilkan formulir untuk membuat task baru
+       public function create()
+    {
+        $collectionUsers = User::where('role', 'collection')->get();
+        $lastAssignedPicId = null;
+        $recommendedPic = null;
+
+        // Ambil PIC yang ditugaskan terakhir
+        $lastTask = Task::latest()->first();
+        if ($lastTask) {
+            $lastAssignedPicId = $lastTask->assigned_to;
+        }
+
+        // Tentukan PIC selanjutnya
+        if ($lastAssignedPicId) {
+            $collectionUserIds = $collectionUsers->pluck('id')->toArray();
+            $lastAssignedPicIndex = array_search($lastAssignedPicId, $collectionUserIds);
+            
+            if ($lastAssignedPicIndex !== false) {
+                $nextIndex = ($lastAssignedPicIndex + 1) % count($collectionUserIds);
+                $recommendedPicId = $collectionUserIds[$nextIndex];
+                $recommendedPic = User::find($recommendedPicId);
+            }
+        }
+        
+        return view('sales.create-task', compact('collectionUsers', 'recommendedPic'));
+    }
+    // Memproses data dari formulir dan menyimpan task ke database
+   public function store(Request $request)
+{
+    $validatedData = $request->validate([
+        'customer_name' => 'required|string|max:255',
+        'service_type' => 'required|string|max:255',
+        'payment_term' => 'required|string',
+        'province' => 'required|string',
+        'level' => 'required|string',
+        'assigned_to' => 'required|exists:users,id',
+        'deadline' => 'required|date',
+        'notes' => 'nullable|string',
+        'sales_files' => 'nullable|array',
+        'sales_files.*' => 'nullable|file|mimes:pdf,jpg,jpeg,png,docx,xlsx,pptx|max:10240',
+    ]);
+
+    $task = new Task();
+    $task->customer_name = $validatedData['customer_name'];
+    $task->service_type = $validatedData['service_type'];
+    $task->payment_term = $validatedData['payment_term'];
+    $task->province = $validatedData['province'];
+    $task->level = $validatedData['level'];
+    $task->assigned_to = $validatedData['assigned_to'];
+    $task->created_by = Auth::id();
+    $task->deadline = $validatedData['deadline'];
+    $task->notes = $validatedData['notes'];
+    $task->save();
+
+    // Simpan setiap file jika ada
+    if ($request->hasFile('sales_files')) {
+        foreach ($request->file('sales_files') as $file) {
+            $filePath = $file->store('documents/sales', 'public');
+            $fileName = $file->getClientOriginalName();
+
+            $taskFile = new TaskFile();
+            $taskFile->task_id = $task->id;
+            $taskFile->file_path = $filePath;
+            $taskFile->file_name = $fileName;
+            $taskFile->uploaded_by_role = 'sales';
+            $taskFile->save();
+        }
+    }
+
+    return redirect()->route('sales.dashboard')->with('success', 'Pekerjaan berhasil ditambahkan!');
+}
+public function destroy(Task $task)
+{
+    // Memastikan user yang menghapus adalah pembuat pekerjaan
+    if (Auth::id() !== $task->created_by) {
+        abort(403, 'Anda tidak diizinkan menghapus pekerjaan ini.');
+    }
+
+    DB::transaction(function () use ($task) {
+        // Hapus semua permintaan perpanjangan waktu yang terkait
+        $task->extensionRequests()->delete();
+        
+        // Hapus semua file yang terkait
+        $task->files()->delete();
+
+        // Hapus pekerjaan utama
+        $task->delete();
+    });
+
+    return redirect()->route('sales.dashboard')->with('success', 'Pekerjaan berhasil dihapus!');
+}
+public function approveExtension(ExtensionRequest $request)
+{
+    DB::transaction(function () use ($request) {
+        // 1. Perbarui deadline di tabel 'tasks'
+        $task = $request->task;
+        $task->deadline = $request->new_deadline;
+        $task->save();
+        
+        // 2. Perbarui status permintaan perpanjangan
+        $request->status = 'Approved';
+        $request->approved_by = Auth::id();
+        $request->save();
+    });
+
+    return redirect()->route('sales.dashboard')->with('success', 'Permintaan perpanjangan waktu berhasil disetujui!');
+}
+
+public function rejectExtension(ExtensionRequest $request)
+{
+    // 1. Perbarui status permintaan perpanjangan menjadi 'Rejected'
+    $request->status = 'Rejected';
+    $request->approved_by = Auth::id();
+    $request->save();
+
+    return redirect()->route('sales.dashboard')->with('success', 'Permintaan perpanjangan waktu berhasil ditolak!');
+}
+public function show(Task $task)
+{
+    // Memastikan user Sales hanya bisa melihat tugas yang mereka buat
+    if (Auth::id() !== $task->created_by) {
+        abort(403, 'Anda tidak diizinkan melihat pekerjaan ini.');
+    }
+    
+    // Perbaikan: Tidak perlu perubahan di sini karena relasi sudah otomatis dimuat
+    // namun kita perlu method download
+    return view('sales.task-detail', compact('task'));
+}
+
+public function downloadFile(TaskFile $file)
+{
+    // Pastikan file ini terkait dengan task yang dibuat oleh sales yang sedang login
+    if (Auth::id() !== $file->task->created_by) {
+        abort(403, 'Anda tidak diizinkan mengunduh file ini.');
+    }
+    
+    return Storage::disk('public')->download($file->file_path, $file->file_name);
+}
+}
