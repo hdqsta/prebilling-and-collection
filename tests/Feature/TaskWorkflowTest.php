@@ -32,16 +32,33 @@ class TaskWorkflowTest extends TestCase
 
     private function makeTask(array $overrides = []): Task
     {
-        return Task::create(array_merge([
+        return Task::factory()->create([
             'customer_name' => 'PT Contoh',
-            'service_type' => 'Internet',
-            'payment_term' => 'PERBULAN',
-            'province' => 'DKI Jakarta',
-            'level' => 'Normal',
             'assigned_to' => $this->collector->id,
             'created_by' => $this->sales->id,
-            'deadline' => now()->addDays(10)->toDateString(),
-        ], $overrides));
+            ...$overrides,
+        ]);
+    }
+
+    public function test_sales_can_create_task_with_files(): void
+    {
+        $this->actingAs($this->sales)->post('/sales/tasks', [
+            'customer_name' => 'PT Baru',
+            'service_type' => 'Internet',
+            'payment_term' => 'OTC',
+            'province' => 'SUMSEL',
+            'level' => 'Easy',
+            'assigned_to' => $this->collector->id,
+            'deadline' => now()->addDays(5)->toDateString(),
+            'sales_files' => [UploadedFile::fake()->create('kontrak.pdf', 10, 'application/pdf')],
+        ])->assertRedirect('/sales/dashboard');
+
+        $task = Task::where('customer_name', 'PT Baru')->firstOrFail();
+        $this->assertSame($this->sales->id, (int) $task->created_by);
+        $this->assertNull($task->notes);
+        $file = $task->files()->firstOrFail();
+        $this->assertSame('kontrak.pdf', $file->file_name);
+        Storage::disk('public')->assertExists($file->file_path);
     }
 
     public function test_login_redirects_by_role(): void
