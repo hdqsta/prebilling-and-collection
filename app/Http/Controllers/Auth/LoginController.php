@@ -22,15 +22,15 @@ class LoginController extends Controller
             'password' => ['required'],
         ]);
 
-        if (Auth::attempt($credentials)) {
+        // Akun yang dinonaktifkan admin tidak bisa login
+        if (Auth::attempt([...$credentials, 'is_active' => true])) {
             $request->session()->regenerate();
 
-            // Redirect berdasarkan role
-            if (Auth::user()->role === 'sales') {
-                return redirect()->intended('/sales/dashboard');
-            } elseif (Auth::user()->role === 'collection') {
-                return redirect()->intended('/collection/dashboard');
-            }
+            return redirect()->intended(match (Auth::user()->role) {
+                'admin' => '/admin/users',
+                'sales' => '/sales/dashboard',
+                'collection' => '/collection/dashboard',
+            });
         }
 
         return back()->onlyInput('email')->withErrors([

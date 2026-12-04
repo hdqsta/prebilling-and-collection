@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Collection\TaskController as CollectionTaskController;
 use App\Http\Controllers\Sales\TaskController;
@@ -9,6 +10,12 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [LoginController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [LoginController::class, 'login']);
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
+
+// Admin: mengelola akun user
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::resource('users', UserController::class)->except(['show', 'destroy']);
+    Route::post('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggleActive');
+});
 
 // Sales: membuat & mengelola task, memutuskan perpanjangan
 Route::middleware(['auth', 'role:sales'])->prefix('sales')->group(function () {

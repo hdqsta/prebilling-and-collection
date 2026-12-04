@@ -39,7 +39,7 @@ class TaskController extends Controller
 
     public function create()
     {
-        $collectionUsers = User::where('role', 'collection')->get();
+        $collectionUsers = User::where('role', 'collection')->where('is_active', true)->get();
 
         return view('sales.create-task', [
             'collectionUsers' => $collectionUsers,
@@ -84,7 +84,9 @@ class TaskController extends Controller
 
         return view('sales.create-task', [
             'task' => $task,
-            'collectionUsers' => User::where('role', 'collection')->get(),
+            'collectionUsers' => User::where('role', 'collection')
+                ->where(fn ($q) => $q->where('is_active', true)->orWhere('id', $task->assigned_to))
+                ->get(),
             'recommendedPic' => null,
         ]);
     }
@@ -93,7 +95,7 @@ class TaskController extends Controller
     {
         Gate::authorize('manage', $task);
 
-        $task->fill($request->validate($this->taskRules()));
+        $task->fill($request->validate($this->taskRules($task)));
         $changed = array_keys($task->getDirty());
         $task->save();
 
@@ -174,7 +176,7 @@ class TaskController extends Controller
         return Storage::disk('public')->download($file->file_path, $file->file_name);
     }
 
-    private function taskRules(): array
+    private function taskRules(?Task $task = null): array
     {
         return [
             'customer_name' => 'required|string|max:255',
@@ -182,7 +184,9 @@ class TaskController extends Controller
             'payment_term' => 'required|in:PERBULAN,OTC,TRIWULAN,PERSEMESTER,1X BAYAR DI AKHIR TAHUN',
             'province' => 'required|string',
             'level' => 'required|in:Easy,Normal,Hard',
-            'assigned_to' => ['required', Rule::exists('users', 'id')->where('role', 'collection')],
+            // PIC harus collection yang aktif; PIC lama tetap boleh dipertahankan saat edit
+            'assigned_to' => ['required', Rule::exists('users', 'id')->where(fn ($q) => $q->where('role', 'collection')
+                ->where(fn ($q) => $q->where('is_active', true)->when($task, fn ($q) => $q->orWhere('id', $task->assigned_to))))],
             'deadline' => 'required|date',
             'notes' => 'nullable|string',
         ];

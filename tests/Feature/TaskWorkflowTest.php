@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -359,6 +360,77 @@ class TaskWorkflowTest extends TestCase
         $this->actingAs($this->collector)
             ->post('/broadcasting/auth', ['channel_name' => 'private-user.'.$this->otherCollector->id, 'socket_id' => '1.1'])
             ->assertForbidden();
+    }
+
+    public function test_admin_manages_users_and_only_admin_can(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->post('/login', ['email' => $admin->email, 'password' => 'password'])->assertRedirect('/admin/users');
+        $this->get('/admin/users')->assertOk()->assertSee($this->collector->email);
+
+        $this->post('/admin/users', [
+            'name' => 'Collection Baru', 'email' => 'baru@example.com', 'role' => 'collection',
+            'password' => 'rahasia123', 'password_confirmation' => 'rahasia123',
+        ])->assertRedirect('/admin/users');
+        $baru = User::where('email', 'baru@example.com')->firstOrFail();
+        $this->assertSame('collection', $baru->role);
+        $this->assertTrue(Hash::check('rahasia123', $baru->password));
+
+        // Edit tanpa password tidak mengganti password; dengan password = reset
+        $this->put("/admin/users/{$baru->id}", ['name' => 'Collection Ganti', 'email' => 'baru@example.com', 'role' => 'collection'])
+            ->assertRedirect('/admin/users');
+        $this->assertTrue(Hash::check('rahasia123', $baru->fresh()->password));
+        $this->put("/admin/users/{$baru->id}", [
+            'name' => 'Collection Ganti', 'email' => 'baru@example.com', 'role' => 'collection',
+            'password' => 'passwordbaru', 'password_confirmation' => 'passwordbaru',
+        ]);
+        $this->assertTrue(Hash::check('passwordbaru', $baru->fresh()->password));
+
+        // Tidak bisa menonaktifkan atau menurunkan role diri sendiri
+        $this->post("/admin/users/{$admin->id}/toggle-active")->assertSessionHasErrors('user');
+        $this->put("/admin/users/{$admin->id}", ['name' => 'A', 'email' => $admin->email, 'role' => 'sales'])->assertSessionHasErrors('role');
+        $this->assertTrue($admin->fresh()->is_active);
+        $this->assertSame('admin', $admin->fresh()->role);
+
+        $this->actingAs($this->sales)->get('/admin/users')->assertForbidden();
+    }
+
+    public function test_deactivated_user_cannot_login_is_kicked_out_and_is_not_a_pic_option(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $task = $this->makeTask(['assigned_to' => $this->otherCollector->id]);
+
+        $this->actingAs($admin)->post("/admin/users/{$this->otherCollector->id}/toggle-active")->assertSessionHas('success');
+        $this->assertFalse($this->otherCollector->fresh()->is_active);
+
+        // Sesi yang masih aktif langsung dikeluarkan
+        $this->actingAs($this->otherCollector->fresh())->get('/collection/dashboard')->assertRedirect('/');
+        $this->assertGuest();
+
+        // Login ditolak
+        $this->post('/login', ['email' => $this->otherCollector->email, 'password' => 'password'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        // Tidak bisa dipilih sebagai PIC baru, tapi PIC lama di task tetap bisa dipertahankan saat edit
+        $this->actingAs($this->sales)->get('/sales/tasks/create')
+            ->assertViewHas('collectionUsers', fn ($users) => ! $users->contains($this->otherCollector));
+        $this->post('/sales/tasks', [
+            'customer_name' => 'X', 'service_type' => 'X', 'payment_term' => 'OTC', 'province' => 'SUMSEL',
+            'level' => 'Easy', 'assigned_to' => $this->otherCollector->id, 'deadline' => now()->addDays(5)->toDateString(),
+        ])->assertSessionHasErrors('assigned_to');
+        $this->put("/sales/tasks/{$task->id}", [
+            'customer_name' => 'PT Contoh', 'service_type' => $task->service_type, 'payment_term' => $task->payment_term,
+            'province' => $task->province, 'level' => $task->level, 'assigned_to' => $this->otherCollector->id, 'deadline' => $task->deadline,
+        ])->assertSessionHasNoErrors();
+    }
+
+    public function test_make_admin_command_promotes_existing_user(): void
+    {
+        $this->artisan('user:make-admin', ['email' => $this->sales->email])->assertSuccessful();
+        $this->assertSame('admin', $this->sales->fresh()->role);
+
+        $this->artisan('user:make-admin', ['email' => 'tidakada@example.com'])->assertFailed();
     }
 
     public function test_deleting_task_removes_stored_files(): void
