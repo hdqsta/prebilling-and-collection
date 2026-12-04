@@ -3,16 +3,15 @@
 namespace App\Http\Controllers\Collection;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\Task;
-use App\Models\User;
 use App\Models\TaskFile;
 use App\Models\TaskLog;
-use App\Models\ExtensionRequest;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
-use Carbon\Carbon;
 
 class TaskController extends Controller
 {
@@ -26,7 +25,7 @@ class TaskController extends Controller
 
         // --- Logika Pencarian dan Filter ---
         if ($request->filled('search')) {
-            $query->where('customer_name', 'like', '%' . $request->input('search') . '%');
+            $query->where('customer_name', 'like', '%'.$request->input('search').'%');
         }
         if ($request->filled('deadline_start') && $request->filled('deadline_end')) {
             $startDate = Carbon::parse($request->input('deadline_start'))->startOfDay();
@@ -53,8 +52,8 @@ class TaskController extends Controller
         }
 
         $tasks = $query->orderBy('is_manual_priority', 'desc')
-                       ->orderBy('deadline', 'asc')
-                       ->paginate(10);
+            ->orderBy('deadline', 'asc')
+            ->paginate(10);
 
         // Opsi filter hanya dari task milik user ini, supaya data user lain tidak bocor
         $myTasks = fn () => Task::where('assigned_to', $user->id)->distinct();
@@ -67,10 +66,10 @@ class TaskController extends Controller
 
         // Prioritas tinggi: belum selesai dan jatuh tempo dalam 7 hari atau sudah lewat
         $highPriorityTasks = Task::where('assigned_to', $user->id)
-                                 ->where('status', '!=', 'Selesai')
-                                 ->where('deadline', '<=', $today->copy()->addDays(7)->toDateString())
-                                 ->orderBy('deadline')
-                                 ->get();
+            ->where('status', '!=', 'Selesai')
+            ->where('deadline', '<=', $today->copy()->addDays(7)->toDateString())
+            ->orderBy('deadline')
+            ->get();
 
         return view('collection.dashboard', compact('tasks', 'statuses', 'serviceTypes', 'paymentTermTypes', 'provinces', 'levels', 'currentStages', 'highPriorityTasks'));
     }
@@ -78,6 +77,7 @@ class TaskController extends Controller
     public function show(Task $task)
     {
         Gate::authorize('work', $task);
+
         return view('collection.task-detail', compact('task'));
     }
 
@@ -85,7 +85,7 @@ class TaskController extends Controller
     {
         $request->validate([
             'status' => 'required|in:Dalam Proses,Selesai',
-            'details' => 'nullable|string'
+            'details' => 'nullable|string',
         ]);
 
         Gate::authorize('work', $task);
@@ -112,7 +112,7 @@ class TaskController extends Controller
         Gate::authorize('work', $task);
 
         $validated = $request->validate([
-            'new_deadline' => 'required|date|after:' . $task->deadline,
+            'new_deadline' => 'required|date|after:'.$task->deadline,
             'reason' => 'required|string|max:1000',
         ]);
 
@@ -139,7 +139,7 @@ class TaskController extends Controller
     public function updateStage(Request $request, Task $task)
     {
         $request->validate([
-            'details' => 'nullable|string'
+            'details' => 'nullable|string',
         ]);
 
         Gate::authorize('work', $task);
@@ -147,7 +147,7 @@ class TaskController extends Controller
         if ($task->current_stage < 4) {
             $task->current_stage += 1;
             $task->save();
-            
+
             TaskLog::create([
                 'task_id' => $task->id,
                 'user_id' => Auth::id(),
@@ -160,13 +160,13 @@ class TaskController extends Controller
 
         return redirect()->route('collection.tasks.show', $task->id)->with('error', 'Pekerjaan sudah berada di tahap terakhir.');
     }
-    
+
     public function revertStage(Request $request, Task $task)
     {
         $request->validate([
-            'details' => 'nullable|string'
+            'details' => 'nullable|string',
         ]);
-        
+
         Gate::authorize('work', $task);
 
         if ($task->status === 'Selesai') {
@@ -176,7 +176,7 @@ class TaskController extends Controller
         if ($task->current_stage > 1) {
             $task->current_stage -= 1;
             $task->save();
-            
+
             TaskLog::create([
                 'task_id' => $task->id,
                 'user_id' => Auth::id(),
@@ -196,7 +196,7 @@ class TaskController extends Controller
 
         return Storage::disk('public')->download($file->file_path, $file->file_name);
     }
-    
+
     public function uploadFile(Request $request, Task $task)
     {
         Gate::authorize('work', $task);
@@ -210,7 +210,7 @@ class TaskController extends Controller
             $filePath = $file->store('documents/collection', 'public');
             $fileName = $file->getClientOriginalName();
 
-            $taskFile = new TaskFile();
+            $taskFile = new TaskFile;
             $taskFile->task_id = $task->id;
             $taskFile->file_path = $filePath;
             $taskFile->file_name = $fileName;
@@ -239,7 +239,7 @@ class TaskController extends Controller
             $filePath = $file->store('documents/collection', 'public');
             $fileName = $file->getClientOriginalName();
 
-            $taskFile = new TaskFile();
+            $taskFile = new TaskFile;
             $taskFile->task_id = $task->id;
             $taskFile->file_path = $filePath;
             $taskFile->file_name = $fileName;
@@ -254,7 +254,7 @@ class TaskController extends Controller
     {
         Gate::authorize('work', $task);
 
-        $task->is_manual_priority = !$task->is_manual_priority;
+        $task->is_manual_priority = ! $task->is_manual_priority;
         $task->save();
 
         return back()->with('success', 'Prioritas pekerjaan berhasil diubah!');

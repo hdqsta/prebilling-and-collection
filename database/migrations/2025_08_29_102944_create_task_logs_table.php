@@ -9,17 +9,17 @@ return new class extends Migration
     /**
      * Run the migrations.
      */
-   public function up()
-{
-    Schema::create('task_logs', function (Blueprint $table) {
-        $table->id();
-        $table->foreignId('task_id')->constrained()->onDelete('cascade');
-        $table->foreignId('user_id')->nullable()->constrained('users')->onDelete('set null');
-        $table->string('action'); // Contoh: 'Update Status', 'Update Tahap', 'Add Note'
-        $table->text('details')->nullable(); // Catatan atau detail perubahan
-        $table->timestamps();
-    });
-}
+    public function up()
+    {
+        Schema::create('task_logs', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('task_id')->constrained()->onDelete('cascade');
+            $table->foreignId('user_id')->nullable()->constrained('users')->onDelete('set null');
+            $table->string('action'); // Contoh: 'Update Status', 'Update Tahap', 'Add Note'
+            $table->text('details')->nullable(); // Catatan atau detail perubahan
+            $table->timestamps();
+        });
+    }
 
     /**
      * Reverse the migrations.
@@ -28,5 +28,4 @@ return new class extends Migration
     {
         Schema::dropIfExists('task_logs');
     }
-    
 };

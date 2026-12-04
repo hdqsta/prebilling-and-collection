@@ -9,17 +9,17 @@ return new class extends Migration
     /**
      * Run the migrations.
      */
-   public function up(): void
-{
-    Schema::table('tasks', function (Blueprint $table) {
-        $table->boolean('is_manual_priority')->default(false);
-    });
-}
+    public function up(): void
+    {
+        Schema::table('tasks', function (Blueprint $table) {
+            $table->boolean('is_manual_priority')->default(false);
+        });
+    }
 
-public function down(): void
-{
-    Schema::table('tasks', function (Blueprint $table) {
-        $table->dropColumn('is_manual_priority');
-    });
-}
+    public function down(): void
+    {
+        Schema::table('tasks', function (Blueprint $table) {
+            $table->dropColumn('is_manual_priority');
+        });
+    }
 };

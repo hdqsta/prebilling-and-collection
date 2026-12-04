@@ -16,7 +16,9 @@ class TaskWorkflowTest extends TestCase
     use RefreshDatabase;
 
     private User $sales;
+
     private User $collector;
+
     private User $otherCollector;
 
     protected function setUp(): void
@@ -202,7 +204,7 @@ class TaskWorkflowTest extends TestCase
         $this->actingAs($this->collector)->get('/collection/dashboard')
             ->assertOk()
             ->assertViewHas('highPriorityTasks', fn ($tasks) => $tasks->pluck('id')->all() === [$overdue->id, $inTwoDays->id])
-            ->assertViewHas('provinces', fn ($provinces) => !$provinces->contains('Rahasia Lain'));
+            ->assertViewHas('provinces', fn ($provinces) => ! $provinces->contains('Rahasia Lain'));
     }
 
     public function test_sales_can_edit_own_task_and_change_is_logged(): void
@@ -291,8 +293,8 @@ class TaskWorkflowTest extends TestCase
             ]);
         }
 
-        $this->actingAs($this->sales)->post('/sales/extensions/' . $approved->extensionRequests()->first()->id . '/approve');
-        $this->actingAs($this->sales)->post('/sales/extensions/' . $rejected->extensionRequests()->first()->id . '/reject');
+        $this->actingAs($this->sales)->post('/sales/extensions/'.$approved->extensionRequests()->first()->id.'/approve');
+        $this->actingAs($this->sales)->post('/sales/extensions/'.$rejected->extensionRequests()->first()->id.'/reject');
 
         $this->assertTrue($approved->logs()->where('action', 'Perpanjangan Disetujui')->exists());
         $this->assertTrue($rejected->logs()->where('action', 'Perpanjangan Ditolak')->exists());
@@ -304,7 +306,7 @@ class TaskWorkflowTest extends TestCase
             ->assertRedirect('/')
             ->assertSessionHasErrors('email');
 
-        $this->get('/')->assertSee('Email atau password salah.')->assertSee('value="' . $this->sales->email . '"', false);
+        $this->get('/')->assertSee('Email atau password salah.')->assertSee('value="'.$this->sales->email.'"', false);
     }
 
     public function test_deleting_task_removes_stored_files(): void

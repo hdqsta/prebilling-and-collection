@@ -21,22 +21,23 @@ class Task extends Model
         return $this->belongsTo(User::class, 'assigned_to');
     }
 
+    protected $fillable = [
+        'customer_name', 'service_type', 'payment_term', 'province',
+        'level', 'assigned_to', 'created_by', 'deadline', 'notes',
+    ];
 
-protected $fillable = [
-    'customer_name', 'service_type', 'payment_term', 'province',
-    'level', 'assigned_to', 'created_by', 'deadline', 'notes'
-];
+    public function files()
+    {
+        return $this->hasMany(TaskFile::class);
+    }
 
-public function files()
-{
-    return $this->hasMany(TaskFile::class);
-}
-public function extensionRequests()
-{
-    return $this->hasMany(ExtensionRequest::class);
-}
-public function logs()
-{
-    return $this->hasMany(TaskLog::class)->orderBy('created_at', 'desc');
-}
+    public function extensionRequests()
+    {
+        return $this->hasMany(ExtensionRequest::class);
+    }
+
+    public function logs()
+    {
+        return $this->hasMany(TaskLog::class)->orderBy('created_at', 'desc');
+    }
 }

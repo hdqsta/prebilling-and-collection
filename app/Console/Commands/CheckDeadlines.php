@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
+use App\Events\DeadlineApproaching;
 use App\Models\Task;
 use Carbon\Carbon;
-use App\Events\DeadlineApproaching;
+use Illuminate\Console\Command;
 
 class CheckDeadlines extends Command
 {
@@ -29,7 +29,7 @@ class CheckDeadlines extends Command
     public function handle()
     {
         $today = Carbon::today();
-        
+
         // Cari tugas dengan batas waktu 7 hari lagi
         $sevenDays = $today->copy()->addDays(7)->toDateString();
         $sevenDayTasks = Task::where('deadline', $sevenDays)->get();
@@ -53,7 +53,7 @@ class CheckDeadlines extends Command
 
         foreach ($oneDayTasks as $task) {
             $this->error("Peringatan: Pekerjaan '{$task->customer_name}' akan jatuh tempo besok!");
-         event(new DeadlineApproaching($task));
+            event(new DeadlineApproaching($task));
         }
 
         $this->info('Pengecekan batas waktu selesai.');

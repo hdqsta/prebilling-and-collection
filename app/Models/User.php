@@ -45,8 +45,9 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
     public function taskLogs()
-{
-    return $this->hasMany(TaskLog::class);
-}
+    {
+        return $this->hasMany(TaskLog::class);
+    }
 }

@@ -1,12 +1,11 @@
 <?php
 
+use App\Console\Commands\CheckDeadlines;
+use App\Providers\BroadcastServiceProvider;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
-use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Foundation\Configuration\Commands;
-use Illuminate\Console\Scheduling\Schedule;
-use App\Providers\BroadcastServiceProvider;
-use App\Console\Commands\CheckDeadlines; // Pastikan ini ada
+use Illuminate\Foundation\Configuration\Middleware; // Pastikan ini ada
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
