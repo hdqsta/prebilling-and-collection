@@ -43,11 +43,11 @@ composer dev
 
 Open http://localhost:8000 and log in with a demo account (password: `password`):
 
-| Role       | Email               |
-|------------|---------------------|
-| Sales      | sales@example.com   |
-| Collection | collection1@example.com   |
-| Collection | collection2@example.com   |
+| Role       | Email                   |
+|------------|-------------------------|
+| Sales      | sales@example.com       |
+| Collection | collection1@example.com |
+| Collection | collection2@example.com |
 
 ## Tests
 
