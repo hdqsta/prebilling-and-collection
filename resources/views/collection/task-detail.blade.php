@@ -68,7 +68,7 @@
                                     <label for="status" class="form-label">Status Baru</label>
                                     <select class="form-select" id="status" name="status" required>
                                         <option value="Dalam Proses" {{ $task->status == 'Dalam Proses' ? 'selected' : '' }}>Dalam Proses</option>
-                                        <option value="Selesai" {{ $task->status == 'Selesai' ? 'selected' : '' }}>Selesai</option>
+                                        <option value="Selesai" {{ $task->status == 'Selesai' ? 'selected' : '' }} {{ $task->current_stage < 4 ? 'disabled' : '' }}>Selesai{{ $task->current_stage < 4 ? ' (butuh Tahap 4)' : '' }}</option>
                                     </select>
                                     <div class="mb-3">
     <label for="details" class="form-label">Catatan Tambahan (Opsional)</label>

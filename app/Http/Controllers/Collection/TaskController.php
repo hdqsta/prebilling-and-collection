@@ -55,20 +55,20 @@ class TaskController extends Controller
                        ->orderBy('deadline', 'asc')
                        ->paginate(10);
 
-        $statuses = Task::distinct()->pluck('status');
-        $serviceTypes = Task::distinct()->pluck('service_type');
-        $paymentTermTypes = Task::distinct()->pluck('payment_term');
-        $provinces = Task::distinct()->pluck('province');
-        $levels = Task::distinct()->pluck('level');
-        $currentStages = Task::distinct()->pluck('current_stage');
-        
+        // Opsi filter hanya dari task milik user ini, supaya data user lain tidak bocor
+        $myTasks = fn () => Task::where('assigned_to', $user->id)->distinct();
+        $statuses = $myTasks()->pluck('status');
+        $serviceTypes = $myTasks()->pluck('service_type');
+        $paymentTermTypes = $myTasks()->pluck('payment_term');
+        $provinces = $myTasks()->pluck('province');
+        $levels = $myTasks()->pluck('level');
+        $currentStages = $myTasks()->orderBy('current_stage')->pluck('current_stage');
+
+        // Prioritas tinggi: belum selesai dan jatuh tempo dalam 7 hari atau sudah lewat
         $highPriorityTasks = Task::where('assigned_to', $user->id)
                                  ->where('status', '!=', 'Selesai')
-                                 ->where(function ($query) use ($today) {
-                                     $query->where('deadline', Carbon::parse($today)->addDays(1)->toDateString())
-                                           ->orWhere('deadline', Carbon::parse($today)->addDays(3)->toDateString())
-                                           ->orWhere('deadline', Carbon::parse($today)->addDays(7)->toDateString());
-                                 })
+                                 ->where('deadline', '<=', $today->copy()->addDays(7)->toDateString())
+                                 ->orderBy('deadline')
                                  ->get();
 
         return view('collection.dashboard', compact('tasks', 'statuses', 'serviceTypes', 'paymentTermTypes', 'provinces', 'levels', 'currentStages', 'highPriorityTasks'));
@@ -91,6 +91,10 @@ class TaskController extends Controller
 
         if (Auth::id() !== $task->assigned_to) {
             abort(403, 'Anda tidak diizinkan mengubah status pekerjaan ini.');
+        }
+
+        if ($request->input('status') === 'Selesai' && $task->current_stage < 4) {
+            return redirect()->route('collection.tasks.show', $task->id)->with('error', 'Pekerjaan hanya bisa diselesaikan setelah mencapai Tahap 4.');
         }
 
         $task->status = $request->input('status');
@@ -172,6 +176,10 @@ class TaskController extends Controller
         
         if (Auth::id() !== $task->assigned_to) {
             abort(403, 'Anda tidak diizinkan mengubah tahap pekerjaan ini.');
+        }
+
+        if ($task->status === 'Selesai') {
+            return redirect()->route('collection.tasks.show', $task->id)->with('error', 'Ubah status ke "Dalam Proses" dulu sebelum kembali ke tahap sebelumnya.');
         }
 
         if ($task->current_stage > 1) {

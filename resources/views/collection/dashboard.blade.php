@@ -126,11 +126,14 @@
     @if ($highPriorityTasks->isNotEmpty())
         <div class="alert alert-warning mb-4" role="alert">
             <h4 class="alert-heading">Peringatan Batas Waktu!</h4>
-            <p>Anda memiliki pekerjaan dengan prioritas tinggi yang batas waktunya akan segera tiba. Mohon periksa pekerjaan berikut:</p>
+            <p>Pekerjaan berikut sudah lewat atau jatuh tempo dalam 7 hari ke depan:</p>
             <ul class="mb-0">
                 @foreach ($highPriorityTasks as $task)
+                @php $deadline = \Carbon\Carbon::parse($task->deadline); @endphp
                 <li>
-                    <strong>{{ $task->customer_name }}</strong> akan jatuh tempo pada <strong>{{ \Carbon\Carbon::parse($task->deadline)->format('d-m-Y') }}</strong>
+                    <a href="{{ route('collection.tasks.show', $task->id) }}"><strong>{{ $task->customer_name }}</strong></a>
+                    {{ $deadline->isPast() && !$deadline->isToday() ? 'sudah lewat jatuh tempo sejak' : 'jatuh tempo pada' }}
+                    <strong>{{ $deadline->format('d-m-Y') }}</strong>
                 </li>
                 @endforeach
             </ul>

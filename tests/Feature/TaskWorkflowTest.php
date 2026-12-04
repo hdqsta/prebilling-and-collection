@@ -23,6 +23,7 @@ class TaskWorkflowTest extends TestCase
     {
         parent::setUp();
         Storage::fake('public');
+        $this->withoutVite();
 
         $this->sales = User::factory()->create(['role' => 'sales']);
         $this->collector = User::factory()->create(['role' => 'collection']);
@@ -149,6 +150,42 @@ class TaskWorkflowTest extends TestCase
         $this->actingAs($this->collector)->get("/collection/files/{$file->id}/download")->assertOk();
         $this->actingAs($this->collector)->post("/collection/tasks/{$task->id}/upload-file", $upload)->assertSessionHas('success');
         $this->assertSame(1, $task->files()->where('uploaded_by_role', 'collection')->count());
+    }
+
+    public function test_task_can_only_be_finished_at_stage_four(): void
+    {
+        $task = $this->makeTask();
+
+        $this->actingAs($this->collector)
+            ->post("/collection/tasks/{$task->id}/update-status", ['status' => 'Selesai'])
+            ->assertSessionHas('error');
+        $this->assertNotSame('Selesai', $task->fresh()->status);
+
+        $task->forceFill(['current_stage' => 4])->save();
+
+        $this->actingAs($this->collector)
+            ->post("/collection/tasks/{$task->id}/update-status", ['status' => 'Selesai'])
+            ->assertSessionHas('success');
+        $this->assertSame('Selesai', $task->fresh()->status);
+
+        // Task selesai tidak bisa mundur tahap
+        $this->actingAs($this->collector)
+            ->post("/collection/tasks/{$task->id}/revert-stage")
+            ->assertSessionHas('error');
+        $this->assertSame(4, (int) $task->fresh()->current_stage);
+    }
+
+    public function test_dashboard_highlights_overdue_and_upcoming_tasks_and_scopes_filters(): void
+    {
+        $overdue = $this->makeTask(['customer_name' => 'Overdue', 'deadline' => now()->subDay()->toDateString()]);
+        $inTwoDays = $this->makeTask(['customer_name' => 'Soon', 'deadline' => now()->addDays(2)->toDateString()]);
+        $this->makeTask(['customer_name' => 'Later', 'deadline' => now()->addDays(30)->toDateString()]);
+        $this->makeTask(['assigned_to' => $this->otherCollector->id, 'province' => 'Rahasia Lain']);
+
+        $this->actingAs($this->collector)->get('/collection/dashboard')
+            ->assertOk()
+            ->assertViewHas('highPriorityTasks', fn ($tasks) => $tasks->pluck('id')->all() === [$overdue->id, $inTwoDays->id])
+            ->assertViewHas('provinces', fn ($provinces) => !$provinces->contains('Rahasia Lain'));
     }
 
     public function test_deleting_task_removes_stored_files(): void
