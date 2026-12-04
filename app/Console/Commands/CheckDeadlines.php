@@ -28,32 +28,16 @@ class CheckDeadlines extends Command
      */
     public function handle()
     {
-        $today = Carbon::today();
+        // Kirim pengingat ke PIC untuk task yang belum selesai dan jatuh tempo H-7, H-3, dan H-1
+        foreach ([7, 3, 1] as $days) {
+            $tasks = Task::where('status', '!=', 'Selesai')
+                ->whereDate('deadline', Carbon::today()->addDays($days))
+                ->get();
 
-        // Cari tugas dengan batas waktu 7 hari lagi
-        $sevenDays = $today->copy()->addDays(7)->toDateString();
-        $sevenDayTasks = Task::where('deadline', $sevenDays)->get();
-
-        foreach ($sevenDayTasks as $task) {
-            $this->info("Peringatan: Pekerjaan '{$task->customer_name}' akan jatuh tempo dalam 7 hari.");
-            // Di sini Anda bisa menambahkan logika untuk mengirim email atau notifikasi
-        }
-
-        // Cari tugas dengan batas waktu 3 hari lagi
-        $threeDays = $today->copy()->addDays(3)->toDateString();
-        $threeDayTasks = Task::where('deadline', $threeDays)->get();
-
-        foreach ($threeDayTasks as $task) {
-            $this->warn("Peringatan: Pekerjaan '{$task->customer_name}' akan jatuh tempo dalam 3 hari.");
-        }
-
-        // Cari tugas dengan batas waktu 1 hari lagi
-        $oneDay = $today->copy()->addDay()->toDateString();
-        $oneDayTasks = Task::where('deadline', $oneDay)->get();
-
-        foreach ($oneDayTasks as $task) {
-            $this->error("Peringatan: Pekerjaan '{$task->customer_name}' akan jatuh tempo besok!");
-            event(new DeadlineApproaching($task));
+            foreach ($tasks as $task) {
+                event(new DeadlineApproaching($task, $days));
+                $this->line("H-{$days}: {$task->customer_name}");
+            }
         }
 
         $this->info('Pengecekan batas waktu selesai.');

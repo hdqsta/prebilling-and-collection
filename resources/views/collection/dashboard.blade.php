@@ -219,30 +219,32 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        if (window.Echo) {
-            Echo.private('user.' + {{ Auth::id() }})
-                .listen('DeadlineApproaching', (e) => {
-                    const toastContainer = document.querySelector('.toast-container');
-                    const toastEl = document.createElement('div');
-                    toastEl.classList.add('toast');
-                    toastEl.setAttribute('role', 'alert');
-                    toastEl.setAttribute('aria-live', 'assertive');
-                    toastEl.setAttribute('aria-atomic', 'true');
-                    toastEl.innerHTML = `
-                        <div class="toast-header bg-warning text-dark">
-                            <strong class="me-auto">Peringatan Batas Waktu!</strong>
-                            <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
-                        </div>
-                        <div class="toast-body">
-                            Pekerjaan **${e.task.customer_name}** akan jatuh tempo pada ${e.task.deadline}.
-                        </div>
-                    `;
-                    
-                    toastContainer.appendChild(toastEl);
-                    const toast = new bootstrap.Toast(toastEl);
-                    toast.show();
-                });
-        }
+        if (!window.Echo) return;
+
+        Echo.private('user.{{ Auth::id() }}')
+            .listen('DeadlineApproaching', (e) => {
+                const toastEl = document.createElement('div');
+                toastEl.className = 'toast';
+                toastEl.setAttribute('role', 'alert');
+                toastEl.setAttribute('aria-live', 'assertive');
+                toastEl.setAttribute('aria-atomic', 'true');
+                toastEl.innerHTML = `
+                    <div class="toast-header bg-warning text-dark">
+                        <strong class="me-auto">Peringatan Batas Waktu!</strong>
+                        <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Tutup"></button>
+                    </div>
+                    <div class="toast-body"><a class="fw-bold"></a> <span></span></div>
+                `;
+                // textContent, bukan innerHTML, supaya nama pelanggan tidak bisa menyisipkan HTML
+                const link = toastEl.querySelector('a');
+                link.href = e.url;
+                link.textContent = e.customer_name;
+                toastEl.querySelector('span').textContent =
+                    e.days_left === 1 ? 'jatuh tempo besok!' : `jatuh tempo dalam ${e.days_left} hari.`;
+
+                document.querySelector('.toast-container').appendChild(toastEl);
+                new bootstrap.Toast(toastEl, { autohide: false }).show();
+            });
     });
 </script>
 

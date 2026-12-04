@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Events\DeadlineApproaching;
 use App\Models\ExtensionRequest;
 use App\Models\Task;
 use App\Models\TaskFile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -328,6 +330,35 @@ class TaskWorkflowTest extends TestCase
             ->assertViewHas('tasks', fn ($tasks) => $tasks->pluck('customer_name')->all() === ['PT Cari Saya']);
 
         $this->get('/sales/dashboard?search=TidakAda')->assertSee('Tidak ada pekerjaan yang cocok dengan filter.');
+    }
+
+    public function test_deadline_check_broadcasts_reminders_for_h7_h3_h1(): void
+    {
+        Event::fake([DeadlineApproaching::class]);
+
+        $h7 = $this->makeTask(['deadline' => now()->addDays(7)->toDateString()]);
+        $h1 = $this->makeTask(['deadline' => now()->addDay()->toDateString()]);
+        $this->makeTask(['deadline' => now()->addDays(3)->toDateString(), 'status' => 'Selesai']);
+        $this->makeTask(['deadline' => now()->addDays(5)->toDateString()]);
+
+        $this->artisan('deadlines:check')->assertSuccessful();
+
+        Event::assertDispatchedTimes(DeadlineApproaching::class, 2);
+        Event::assertDispatched(DeadlineApproaching::class, fn ($e) => $e->task->is($h7) && $e->daysLeft === 7);
+        Event::assertDispatched(DeadlineApproaching::class, fn ($e) => $e->task->is($h1)
+            && $e->broadcastOn()->name === 'private-user.'.$this->collector->id
+            && $e->broadcastWith()['customer_name'] === 'PT Contoh');
+    }
+
+    public function test_user_can_only_join_own_private_channel(): void
+    {
+        $this->actingAs($this->collector)
+            ->post('/broadcasting/auth', ['channel_name' => 'private-user.'.$this->collector->id, 'socket_id' => '1.1'])
+            ->assertOk();
+
+        $this->actingAs($this->collector)
+            ->post('/broadcasting/auth', ['channel_name' => 'private-user.'.$this->otherCollector->id, 'socket_id' => '1.1'])
+            ->assertForbidden();
     }
 
     public function test_deleting_task_removes_stored_files(): void
