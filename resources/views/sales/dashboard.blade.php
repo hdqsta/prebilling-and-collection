@@ -157,6 +157,9 @@
                     <a href="{{ route('sales.tasks.show', $task->id) }}" class="btn btn-sm btn-outline-primary">
                         <i class="bi bi-eye"></i> Lihat
                     </a>
+                    <a href="{{ route('sales.tasks.edit', $task->id) }}" class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-pencil"></i> Ubah
+                    </a>
     <form action="{{ route('sales.tasks.destroy', $task->id) }}" method="POST" style="display:inline;">
     @csrf
     @method('DELETE')

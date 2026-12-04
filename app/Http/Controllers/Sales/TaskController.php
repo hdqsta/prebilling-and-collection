@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB; // Tambahkan ini di bagian atas
 use Illuminate\Support\Facades\Storage;
 use App\Models\TaskFile;
+use App\Models\TaskLog;
+use Illuminate\Validation\Rule;
 
 
 class TaskController extends Controller
@@ -58,17 +60,24 @@ class TaskController extends Controller
         return view('sales.create-task', compact('collectionUsers', 'recommendedPic'));
     }
     // Memproses data dari formulir dan menyimpan task ke database
+    private function taskRules(): array
+    {
+        return [
+            'customer_name' => 'required|string|max:255',
+            'service_type' => 'required|string|max:255',
+            'payment_term' => 'required|in:PERBULAN,OTC,TRIWULAN,PERSEMESTER,1X BAYAR DI AKHIR TAHUN',
+            'province' => 'required|string',
+            'level' => 'required|in:Easy,Normal,Hard',
+            // PIC harus user collection, bukan sembarang user
+            'assigned_to' => ['required', Rule::exists('users', 'id')->where('role', 'collection')],
+            'deadline' => 'required|date',
+            'notes' => 'nullable|string',
+        ];
+    }
+
    public function store(Request $request)
 {
-    $validatedData = $request->validate([
-        'customer_name' => 'required|string|max:255',
-        'service_type' => 'required|string|max:255',
-        'payment_term' => 'required|string',
-        'province' => 'required|string',
-        'level' => 'required|string',
-        'assigned_to' => 'required|exists:users,id',
-        'deadline' => 'required|date',
-        'notes' => 'nullable|string',
+    $validatedData = $request->validate($this->taskRules() + [
         'sales_files' => 'nullable|array',
         'sales_files.*' => 'nullable|file|mimes:pdf,jpg,jpeg,png,docx,xlsx,pptx|max:10240',
     ]);
@@ -102,6 +111,40 @@ class TaskController extends Controller
 
     return redirect()->route('sales.dashboard')->with('success', 'Pekerjaan berhasil ditambahkan!');
 }
+public function edit(Task $task)
+{
+    if (Auth::id() !== $task->created_by) {
+        abort(403, 'Anda tidak diizinkan mengubah pekerjaan ini.');
+    }
+
+    $collectionUsers = User::where('role', 'collection')->get();
+    $recommendedPic = null;
+
+    return view('sales.create-task', compact('task', 'collectionUsers', 'recommendedPic'));
+}
+
+public function update(Request $request, Task $task)
+{
+    if (Auth::id() !== $task->created_by) {
+        abort(403, 'Anda tidak diizinkan mengubah pekerjaan ini.');
+    }
+
+    $task->fill($request->validate($this->taskRules()));
+    $changed = array_keys($task->getDirty());
+    $task->save();
+
+    if ($changed) {
+        TaskLog::create([
+            'task_id' => $task->id,
+            'user_id' => Auth::id(),
+            'action' => 'Perbarui Data Pekerjaan',
+            'details' => 'Kolom diubah: ' . implode(', ', $changed),
+        ]);
+    }
+
+    return redirect()->route('sales.tasks.show', $task->id)->with('success', 'Pekerjaan berhasil diperbarui!');
+}
+
 public function destroy(Task $task)
 {
     // Memastikan user yang menghapus adalah pembuat pekerjaan

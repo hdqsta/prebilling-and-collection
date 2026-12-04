@@ -34,6 +34,8 @@ Route::middleware(['auth', 'role:sales'])->prefix('sales')->group(function () {
     Route::get('/tasks/create', [TaskController::class, 'create'])->name('sales.tasks.create');
     Route::post('/tasks', [TaskController::class, 'store'])->name('sales.tasks.store');
     Route::delete('/tasks/{task}', [TaskController::class, 'destroy'])->name('sales.tasks.destroy');
+    Route::get('/tasks/{task}/edit', [TaskController::class, 'edit'])->name('sales.tasks.edit');
+    Route::put('/tasks/{task}', [TaskController::class, 'update'])->name('sales.tasks.update');
 
     // Rute untuk detail task
     Route::get('/tasks/{task}', [TaskController::class, 'show'])->name('sales.tasks.show');

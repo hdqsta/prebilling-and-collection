@@ -10,10 +10,14 @@
 
 <div class="container mt-5">
     <div class="card shadow">
-        <div class="card-header bg-primary text-white">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
             <h3 class="mb-0">Detail Pekerjaan: {{ $task->customer_name }}</h3>
+            <a href="{{ route('sales.tasks.edit', $task->id) }}" class="btn btn-light btn-sm">Ubah</a>
         </div>
         <div class="card-body">
+            @if (session('success'))
+                <div class="alert alert-success">{{ session('success') }}</div>
+            @endif
             <div class="row mb-4">
                 <div class="col-md-6">
                     <h5>Informasi Dasar</h5>
@@ -74,6 +78,56 @@
                 @endforeach
             @endif
         </ul>
+    </div>
+</div>
+<hr class="mt-4">
+<div class="row">
+    <div class="col-12">
+        <h5>Riwayat Perpanjangan Waktu</h5>
+        @if ($task->extensionRequests->isEmpty())
+            <p class="text-muted">Belum ada permintaan perpanjangan.</p>
+        @else
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr><th>Diajukan</th><th>Oleh</th><th>Deadline Baru</th><th>Alasan</th><th>Status</th><th>Diputuskan Oleh</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($task->extensionRequests->sortByDesc('created_at') as $extension)
+                            <tr>
+                                <td>{{ $extension->created_at->format('d-m-Y H:i') }}</td>
+                                <td>{{ $extension->requestedBy->name ?? '-' }}</td>
+                                <td>{{ \Carbon\Carbon::parse($extension->new_deadline)->format('d-m-Y') }}</td>
+                                <td>{{ $extension->reason }}</td>
+                                <td>
+                                    <span class="badge {{ ['Approved' => 'bg-success', 'Rejected' => 'bg-danger'][$extension->status] ?? 'bg-warning text-dark' }}">{{ $extension->status }}</span>
+                                </td>
+                                <td>{{ $extension->approvedBy->name ?? '-' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
+</div>
+<div class="row mt-3">
+    <div class="col-12">
+        <h5>Riwayat Aktivitas</h5>
+        <div class="list-group">
+            @forelse ($task->logs as $log)
+                <div class="list-group-item">
+                    <div class="d-flex w-100 justify-content-between">
+                        <h6 class="mb-1">{{ $log->action }}</h6>
+                        <small class="text-muted">{{ $log->created_at->format('d-m-Y H:i') }}</small>
+                    </div>
+                    <p class="mb-1">{{ $log->details }}</p>
+                    <small class="text-muted">Oleh: {{ $log->user->name ?? 'User Tidak Diketahui' }}</small>
+                </div>
+            @empty
+                <p class="text-muted">Belum ada aktivitas.</p>
+            @endforelse
+        </div>
     </div>
 </div>
                 <a href="{{ route('sales.dashboard') }}" class="btn btn-secondary mt-4">Kembali ke Dashboard</a>

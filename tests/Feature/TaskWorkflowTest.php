@@ -188,6 +188,60 @@ class TaskWorkflowTest extends TestCase
             ->assertViewHas('provinces', fn ($provinces) => !$provinces->contains('Rahasia Lain'));
     }
 
+    public function test_sales_can_edit_own_task_and_change_is_logged(): void
+    {
+        $task = $this->makeTask(['province' => 'JAMBI']);
+        $payload = [
+            'customer_name' => 'PT Baru',
+            'service_type' => 'Internet',
+            'payment_term' => 'OTC',
+            'province' => 'JAMBI',
+            'level' => 'Hard',
+            'assigned_to' => $this->otherCollector->id,
+            'deadline' => $task->deadline,
+        ];
+
+        $this->actingAs($this->sales)->get("/sales/tasks/{$task->id}/edit")
+            ->assertOk()
+            ->assertSee('value="PT Contoh"', false);
+
+        $this->actingAs($this->sales)->put("/sales/tasks/{$task->id}", $payload)
+            ->assertRedirect("/sales/tasks/{$task->id}");
+
+        $task->refresh();
+        $this->assertSame('PT Baru', $task->customer_name);
+        $this->assertSame($this->otherCollector->id, (int) $task->assigned_to);
+        $this->assertStringContainsString('customer_name', $task->logs()->first()->details);
+
+        // PIC harus user collection
+        $this->actingAs($this->sales)->put("/sales/tasks/{$task->id}", ['assigned_to' => $this->sales->id] + $payload)
+            ->assertSessionHasErrors('assigned_to');
+
+        // Sales lain tidak boleh mengubah
+        $otherSales = User::factory()->create(['role' => 'sales']);
+        $this->actingAs($otherSales)->get("/sales/tasks/{$task->id}/edit")->assertForbidden();
+        $this->actingAs($otherSales)->put("/sales/tasks/{$task->id}", $payload)->assertForbidden();
+    }
+
+    public function test_sales_detail_shows_activity_and_extension_history(): void
+    {
+        $task = $this->makeTask();
+        $task->extensionRequests()->create([
+            'requested_by' => $this->collector->id,
+            'new_deadline' => now()->addDays(20)->toDateString(),
+            'reason' => 'Menunggu tanda tangan direksi',
+        ]);
+        $task->logs()->create(['user_id' => $this->collector->id, 'action' => 'Lanjut ke Tahap Berikutnya', 'details' => 'ok']);
+
+        $this->actingAs($this->sales)->get("/sales/tasks/{$task->id}")
+            ->assertOk()
+            ->assertSee('Menunggu tanda tangan direksi')
+            ->assertSee('Lanjut ke Tahap Berikutnya');
+
+        $this->actingAs($this->sales)->get('/sales/tasks/create')->assertOk();
+        $this->actingAs($this->sales)->get('/sales/dashboard')->assertOk()->assertSee("/sales/tasks/{$task->id}/edit", false);
+    }
+
     public function test_deleting_task_removes_stored_files(): void
     {
         $task = $this->makeTask();
