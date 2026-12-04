@@ -17,15 +17,24 @@ use Illuminate\Validation\Rule;
 
 class TaskController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $tasks = Task::where('created_by', Auth::id())->get();
+        $tasks = Task::with('assignedTo')
+            ->where('created_by', Auth::id())
+            ->when($request->filled('search'), fn ($q) => $q->where('customer_name', 'like', '%'.$request->input('search').'%'))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->input('status')))
+            ->when($request->filled('assigned_to'), fn ($q) => $q->where('assigned_to', $request->input('assigned_to')))
+            ->orderBy('deadline')
+            ->paginate(10)
+            ->withQueryString();
+
+        $collectionUsers = User::where('role', 'collection')->orderBy('name')->get();
 
         $extensionRequests = ExtensionRequest::where('status', 'Pending')
             ->whereHas('task', fn ($query) => $query->where('created_by', Auth::id()))
             ->get();
 
-        return view('sales.dashboard', compact('tasks', 'extensionRequests'));
+        return view('sales.dashboard', compact('tasks', 'extensionRequests', 'collectionUsers'));
     }
 
     public function create()

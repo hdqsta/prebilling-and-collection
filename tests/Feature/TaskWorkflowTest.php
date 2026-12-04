@@ -309,6 +309,27 @@ class TaskWorkflowTest extends TestCase
         $this->get('/')->assertSee('Email atau password salah.')->assertSee('value="'.$this->sales->email.'"', false);
     }
 
+    public function test_sales_dashboard_filters_and_paginates_own_tasks(): void
+    {
+        $this->makeTask(['customer_name' => 'PT Cari Saya', 'status' => 'Dalam Proses']);
+        Task::factory()->count(11)->create(['created_by' => $this->sales->id, 'assigned_to' => $this->otherCollector->id]);
+        Task::factory()->create(['customer_name' => 'PT Cari Punya Sales Lain']);
+
+        $this->actingAs($this->sales)->get('/sales/dashboard')
+            ->assertOk()
+            ->assertViewHas('tasks', fn ($tasks) => $tasks->total() === 12 && $tasks->count() === 10)
+            ->assertSee('page-link', false);
+
+        $this->get('/sales/dashboard?search=Cari')
+            ->assertSee('PT Cari Saya')
+            ->assertDontSee('PT Cari Punya Sales Lain');
+
+        $this->get('/sales/dashboard?status=Dalam+Proses&assigned_to='.$this->collector->id)
+            ->assertViewHas('tasks', fn ($tasks) => $tasks->pluck('customer_name')->all() === ['PT Cari Saya']);
+
+        $this->get('/sales/dashboard?search=TidakAda')->assertSee('Tidak ada pekerjaan yang cocok dengan filter.');
+    }
+
     public function test_deleting_task_removes_stored_files(): void
     {
         $task = $this->makeTask();

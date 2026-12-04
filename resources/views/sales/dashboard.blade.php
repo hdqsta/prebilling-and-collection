@@ -114,6 +114,35 @@
         </div>
     @endif
 
+    <form method="GET" action="{{ route('sales.dashboard') }}" class="row g-2 align-items-end mb-3">
+        <div class="col-md-5">
+            <label for="search" class="form-label">Cari Nama Pelanggan</label>
+            <input type="text" class="form-control" id="search" name="search" value="{{ request('search') }}" placeholder="Nama pelanggan...">
+        </div>
+        <div class="col-md-2">
+            <label for="status" class="form-label">Status</label>
+            <select class="form-select" id="status" name="status">
+                <option value="">Semua</option>
+                @foreach (['Belum Dimulai', 'Dalam Proses', 'Selesai'] as $status)
+                    <option value="{{ $status }}" @selected(request('status') === $status)>{{ $status }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label for="assigned_to" class="form-label">PIC</label>
+            <select class="form-select" id="assigned_to" name="assigned_to">
+                <option value="">Semua</option>
+                @foreach ($collectionUsers as $user)
+                    <option value="{{ $user->id }}" @selected(request('assigned_to') == $user->id)>{{ $user->name }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-fill">Filter</button>
+            <a href="{{ route('sales.dashboard') }}" class="btn btn-outline-secondary">Reset</a>
+        </div>
+    </form>
+
     <div class="card mb-5">
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -133,13 +162,13 @@
     @if ($tasks->isEmpty())
         <tr>
             <td colspan="7" class="text-center py-4 text-muted">
-                <i class="bi bi-inbox fs-1 d-block mb-2"></i>Belum ada pekerjaan.
+                <i class="bi bi-inbox fs-1 d-block mb-2"></i>{{ request()->hasAny(['search', 'status', 'assigned_to']) ? 'Tidak ada pekerjaan yang cocok dengan filter.' : 'Belum ada pekerjaan.' }}
             </td>
         </tr>
     @else
         @foreach($tasks as $task)
             <tr>
-                <td class="px-4">{{ $loop->iteration }}</td>
+                <td class="px-4">{{ $tasks->firstItem() + $loop->index }}</td>
                 <td class="fw-semibold">{{ $task->customer_name }}</td>
                 <td>{{ $task->service_type }}</td>
                 <td><span class="badge bg-info text-dark">{{ $task->assignedTo->name }}</span></td>
@@ -176,6 +205,9 @@
                 </table>
             </div>
         </div>
+    </div>
+    <div class="d-flex justify-content-center mt-n4 mb-5">
+        {{ $tasks->links() }}
     </div>
 </div>
 
