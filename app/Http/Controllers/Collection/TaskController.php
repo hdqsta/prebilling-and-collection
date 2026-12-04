@@ -193,11 +193,19 @@ class TaskController extends Controller
 
     public function downloadFile(TaskFile $file)
     {
+        if (Auth::id() !== $file->task->assigned_to) {
+            abort(403, 'Anda tidak diizinkan mengunduh file ini.');
+        }
+
         return Storage::disk('public')->download($file->file_path, $file->file_name);
     }
     
     public function uploadFile(Request $request, Task $task)
     {
+        if (Auth::id() !== $task->assigned_to) {
+            abort(403, 'Anda tidak diizinkan mengunggah dokumen ke pekerjaan ini.');
+        }
+
         $validatedData = $request->validate([
             'collection_files' => 'required|array',
             'collection_files.*' => 'required|file|mimes:pdf,jpg,jpeg,png,docx,xlsx,pptx|max:10240',
@@ -220,6 +228,10 @@ class TaskController extends Controller
 
     public function replaceFile(Request $request, Task $task)
     {
+        if (Auth::id() !== $task->assigned_to) {
+            abort(403, 'Anda tidak diizinkan mengganti dokumen pekerjaan ini.');
+        }
+
         $validatedData = $request->validate([
             'new_collection_files' => 'required|array',
             'new_collection_files.*' => 'required|file|mimes:pdf,jpg,jpeg,png,docx,xlsx,pptx|max:10240',

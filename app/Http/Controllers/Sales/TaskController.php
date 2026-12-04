@@ -109,10 +109,12 @@ public function destroy(Task $task)
         abort(403, 'Anda tidak diizinkan menghapus pekerjaan ini.');
     }
 
+    $filePaths = $task->files()->pluck('file_path')->all();
+
     DB::transaction(function () use ($task) {
         // Hapus semua permintaan perpanjangan waktu yang terkait
         $task->extensionRequests()->delete();
-        
+
         // Hapus semua file yang terkait
         $task->files()->delete();
 
@@ -120,10 +122,15 @@ public function destroy(Task $task)
         $task->delete();
     });
 
+    // Hapus file fisik setelah data di DB berhasil terhapus
+    Storage::disk('public')->delete($filePaths);
+
     return redirect()->route('sales.dashboard')->with('success', 'Pekerjaan berhasil dihapus!');
 }
 public function approveExtension(ExtensionRequest $request)
 {
+    $this->ensureCanDecideExtension($request);
+
     DB::transaction(function () use ($request) {
         // 1. Perbarui deadline di tabel 'tasks'
         $task = $request->task;
@@ -141,6 +148,8 @@ public function approveExtension(ExtensionRequest $request)
 
 public function rejectExtension(ExtensionRequest $request)
 {
+    $this->ensureCanDecideExtension($request);
+
     // 1. Perbarui status permintaan perpanjangan menjadi 'Rejected'
     $request->status = 'Rejected';
     $request->approved_by = Auth::id();
@@ -148,6 +157,17 @@ public function rejectExtension(ExtensionRequest $request)
 
     return redirect()->route('sales.dashboard')->with('success', 'Permintaan perpanjangan waktu berhasil ditolak!');
 }
+// Hanya pembuat task yang boleh memutuskan, dan hanya untuk permintaan yang masih Pending
+private function ensureCanDecideExtension(ExtensionRequest $extension)
+{
+    if (Auth::id() !== $extension->task->created_by) {
+        abort(403, 'Anda tidak diizinkan memproses permintaan ini.');
+    }
+    if ($extension->status !== 'Pending') {
+        abort(409, 'Permintaan ini sudah diproses.');
+    }
+}
+
 public function show(Task $task)
 {
     // Memastikan user Sales hanya bisa melihat tugas yang mereka buat
