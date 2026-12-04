@@ -7,7 +7,6 @@ use Illuminate\Http\Request;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
-use App\Models\LastPic; // Tambahkan ini
 use App\Models\ExtensionRequest; // Pastikan ini sudah ada
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB; // Tambahkan ini di bagian atas

@@ -9,6 +9,8 @@ class ExtensionRequest extends Model
 {
     use HasFactory;
 
+    protected $fillable = ['task_id', 'requested_by', 'new_deadline', 'reason'];
+
     /**
      * Get the task that the extension request belongs to.
      */

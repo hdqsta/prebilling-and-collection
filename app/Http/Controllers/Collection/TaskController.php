@@ -106,6 +106,37 @@ class TaskController extends Controller
         return redirect()->route('collection.tasks.show', $task->id)->with('success', 'Status pekerjaan berhasil diperbarui!');
     }
 
+    public function requestExtension(Request $request, Task $task)
+    {
+        if (Auth::id() !== $task->assigned_to) {
+            abort(403, 'Anda tidak diizinkan mengajukan perpanjangan untuk pekerjaan ini.');
+        }
+
+        $validated = $request->validate([
+            'new_deadline' => 'required|date|after:' . $task->deadline,
+            'reason' => 'required|string|max:1000',
+        ]);
+
+        if ($task->extensionRequests()->where('status', 'Pending')->exists()) {
+            return redirect()->route('collection.tasks.show', $task->id)->with('error', 'Masih ada permintaan perpanjangan yang menunggu persetujuan.');
+        }
+
+        $task->extensionRequests()->create([
+            'requested_by' => Auth::id(),
+            'new_deadline' => $validated['new_deadline'],
+            'reason' => $validated['reason'],
+        ]);
+
+        TaskLog::create([
+            'task_id' => $task->id,
+            'user_id' => Auth::id(),
+            'action' => 'Ajukan Perpanjangan',
+            'details' => "Deadline baru: {$validated['new_deadline']}. Alasan: {$validated['reason']}",
+        ]);
+
+        return redirect()->route('collection.tasks.show', $task->id)->with('success', 'Permintaan perpanjangan berhasil diajukan!');
+    }
+
     public function updateStage(Request $request, Task $task)
     {
         $request->validate([
