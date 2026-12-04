@@ -7,15 +7,15 @@ A web app for managing the prebilling and collection workflow between a **Sales*
 ## Features
 
 **Sales**
-- Create tasks (customer, service type, payment term, province, difficulty level, deadline, notes, attachments)
+- Create and edit tasks (customer, service type, payment term, province, difficulty level, deadline, notes, attachments)
 - Round-robin PIC recommendation so work is spread evenly across Collection staff
 - Approve or reject deadline extension requests for their own tasks
-- View task detail, activity log and documents; delete tasks (removes stored files too)
+- View task detail with documents, activity log and full extension history; delete tasks (removes stored files too)
 
 **Collection**
 - Dashboard of assigned tasks, sorted by manual priority then deadline, with filters (search, deadline range, status, service type, payment term, province, level, stage)
-- Highlight of tasks due in 1, 3 or 7 days
-- Move a task forward/back through stages 1–4 and update its status, with notes saved to the activity log
+- Alert for unfinished tasks that are overdue or due within 7 days
+- Move a task forward/back through stages 1–4 and update its status (a task can only be finished at stage 4), with notes saved to the activity log
 - Upload/replace documents and request deadline extensions
 
 **Platform**
@@ -69,7 +69,6 @@ tests/Feature/TaskWorkflowTest.php                  End-to-end workflow tests
 
 ## Roadmap
 
-- [ ] Show extension history on the Sales task page
 - [ ] Real-time deadline notifications in the UI (event is already broadcast)
 - [ ] Move ownership checks into Laravel Policies
 - [ ] Reporting/export for Sales
