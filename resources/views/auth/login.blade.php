@@ -260,19 +260,19 @@
         ⚡ PLN Icon Plus
     </div>
     
-    <div class="signup-link">
-        No Account ? <strong>Sign up</strong>
-    </div>
-    
     <div class="login-container">
         <div class="app-title">Sales & Collection</div>
         <h1 class="sign-in-title">Sign in</h1>
         
+        @if ($errors->any())
+            <div class="alert alert-danger">{{ $errors->first() }}</div>
+        @endif
+
         <form action="{{ url('/login') }}" method="POST">
             @csrf
             <div class="mb-3">
                 <label for="email" class="form-label">Enter your username or email address</label>
-                <input type="email" class="form-control" id="email" name="email" placeholder="Username or email address" required>
+                <input type="email" class="form-control" id="email" name="email" value="{{ old('email') }}" placeholder="Username or email address" required>
             </div>
             
             <div class="mb-3">
@@ -283,24 +283,12 @@
                         <img id="password-toggle-icon" src="{{ asset('images/eye.png') }}" alt="Show/Hide Password" class="toggle-icon">
                     </button>
                 </div>
-                <div class="forgot-password">
-                    <a href="#forgot">Forgot Password</a>
-                </div>
             </div>
             
             <div class="d-grid mb-3">
                 <button type="submit" class="btn btn-primary">Sign in</button>
             </div>
         </form>
-        
-        <div class="divider">OR</div>
-        
-        <div class="d-grid">
-            <a href="{{ url('google/redirect') }}" class="btn btn-google">
-                <img src="{{ asset('images/google_icon.png') }}" alt="Google" style="width: 20px; height: 20px;">
-                Sign in with Google
-            </a>
-        </div>
     </div>
 </div>
 
