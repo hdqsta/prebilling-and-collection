@@ -1,0 +1,170 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ExtensionRequest;
+use App\Models\Task;
+use App\Models\TaskFile;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class TaskWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $sales;
+    private User $collector;
+    private User $otherCollector;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('public');
+
+        $this->sales = User::factory()->create(['role' => 'sales']);
+        $this->collector = User::factory()->create(['role' => 'collection']);
+        $this->otherCollector = User::factory()->create(['role' => 'collection']);
+    }
+
+    private function makeTask(array $overrides = []): Task
+    {
+        return Task::create(array_merge([
+            'customer_name' => 'PT Contoh',
+            'service_type' => 'Internet',
+            'payment_term' => 'PERBULAN',
+            'province' => 'DKI Jakarta',
+            'level' => 'Normal',
+            'assigned_to' => $this->collector->id,
+            'created_by' => $this->sales->id,
+            'deadline' => now()->addDays(10)->toDateString(),
+        ], $overrides));
+    }
+
+    public function test_login_redirects_by_role(): void
+    {
+        $this->post('/login', ['email' => $this->sales->email, 'password' => 'password'])
+            ->assertRedirect('/sales/dashboard');
+
+        auth()->logout();
+
+        $this->post('/login', ['email' => $this->collector->email, 'password' => 'password'])
+            ->assertRedirect('/collection/dashboard');
+    }
+
+    public function test_role_middleware_blocks_other_role(): void
+    {
+        $this->actingAs($this->collector)->get('/sales/dashboard')->assertForbidden();
+        $this->actingAs($this->sales)->get('/collection/dashboard')->assertForbidden();
+    }
+
+    public function test_create_form_recommends_next_pic_round_robin(): void
+    {
+        $this->makeTask(['assigned_to' => $this->collector->id]);
+
+        $this->actingAs($this->sales)->get('/sales/tasks/create')
+            ->assertOk()
+            ->assertViewHas('recommendedPic', fn ($pic) => $pic->is($this->otherCollector));
+    }
+
+    public function test_extension_request_and_approval_flow(): void
+    {
+        $task = $this->makeTask();
+        $newDeadline = now()->addDays(20)->toDateString();
+
+        $this->actingAs($this->collector)
+            ->post("/collection/tasks/{$task->id}/request-extension", [
+                'new_deadline' => $newDeadline,
+                'reason' => 'Dokumen customer belum lengkap',
+            ])->assertSessionHas('success');
+
+        $extension = ExtensionRequest::firstOrFail();
+        $this->assertSame('Pending', $extension->fresh()->status);
+
+        $this->actingAs($this->sales)
+            ->post("/sales/extensions/{$extension->id}/approve")
+            ->assertRedirect('/sales/dashboard');
+
+        $this->assertSame('Approved', $extension->fresh()->status);
+        $this->assertSame($newDeadline, $task->fresh()->deadline);
+
+        // Sudah diproses, tidak boleh diproses ulang
+        $this->actingAs($this->sales)
+            ->post("/sales/extensions/{$extension->id}/reject")
+            ->assertStatus(409);
+    }
+
+    public function test_extension_request_rejects_earlier_deadline_and_other_collectors(): void
+    {
+        $task = $this->makeTask();
+
+        $this->actingAs($this->collector)
+            ->post("/collection/tasks/{$task->id}/request-extension", [
+                'new_deadline' => now()->toDateString(),
+                'reason' => 'x',
+            ])->assertSessionHasErrors('new_deadline');
+
+        $this->actingAs($this->otherCollector)
+            ->post("/collection/tasks/{$task->id}/request-extension", [
+                'new_deadline' => now()->addDays(20)->toDateString(),
+                'reason' => 'x',
+            ])->assertForbidden();
+
+        $this->assertSame(0, ExtensionRequest::count());
+    }
+
+    public function test_other_sales_cannot_decide_extension(): void
+    {
+        $task = $this->makeTask();
+        $extension = $task->extensionRequests()->create([
+            'requested_by' => $this->collector->id,
+            'new_deadline' => now()->addDays(20)->toDateString(),
+            'reason' => 'x',
+        ]);
+        $otherSales = User::factory()->create(['role' => 'sales']);
+
+        $this->actingAs($otherSales)->post("/sales/extensions/{$extension->id}/approve")->assertForbidden();
+        $this->actingAs($otherSales)->post("/sales/extensions/{$extension->id}/reject")->assertForbidden();
+    }
+
+    public function test_only_assigned_collector_can_access_task_files(): void
+    {
+        $task = $this->makeTask();
+        Storage::disk('public')->put('documents/sales/a.pdf', 'content');
+        $file = TaskFile::create([
+            'task_id' => $task->id,
+            'file_path' => 'documents/sales/a.pdf',
+            'file_name' => 'a.pdf',
+            'uploaded_by_role' => 'sales',
+        ]);
+        $upload = ['collection_files' => [UploadedFile::fake()->create('b.pdf', 10, 'application/pdf')]];
+        $replace = ['new_collection_files' => [UploadedFile::fake()->create('c.pdf', 10, 'application/pdf')]];
+
+        $this->actingAs($this->otherCollector)->get("/collection/files/{$file->id}/download")->assertForbidden();
+        $this->actingAs($this->otherCollector)->post("/collection/tasks/{$task->id}/upload-file", $upload)->assertForbidden();
+        $this->actingAs($this->otherCollector)->post("/collection/tasks/{$task->id}/replace-file", $replace)->assertForbidden();
+
+        $this->actingAs($this->collector)->get("/collection/files/{$file->id}/download")->assertOk();
+        $this->actingAs($this->collector)->post("/collection/tasks/{$task->id}/upload-file", $upload)->assertSessionHas('success');
+        $this->assertSame(1, $task->files()->where('uploaded_by_role', 'collection')->count());
+    }
+
+    public function test_deleting_task_removes_stored_files(): void
+    {
+        $task = $this->makeTask();
+        Storage::disk('public')->put('documents/sales/a.pdf', 'content');
+        TaskFile::create([
+            'task_id' => $task->id,
+            'file_path' => 'documents/sales/a.pdf',
+            'file_name' => 'a.pdf',
+            'uploaded_by_role' => 'sales',
+        ]);
+
+        $this->actingAs($this->sales)->delete("/sales/tasks/{$task->id}")->assertRedirect('/sales/dashboard');
+
+        $this->assertDatabaseMissing('tasks', ['id' => $task->id]);
+        Storage::disk('public')->assertMissing('documents/sales/a.pdf');
+    }
+}
