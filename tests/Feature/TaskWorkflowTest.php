@@ -242,6 +242,54 @@ class TaskWorkflowTest extends TestCase
         $this->actingAs($this->sales)->get('/sales/dashboard')->assertOk()->assertSee("/sales/tasks/{$task->id}/edit", false);
     }
 
+    public function test_collector_can_walk_task_through_stages_to_finished(): void
+    {
+        $task = $this->makeTask();
+
+        $this->actingAs($this->collector)->get("/collection/tasks/{$task->id}")
+            ->assertOk()
+            ->assertSee(route('collection.tasks.updateStage', $task->id), false)
+            ->assertSee(route('collection.tasks.revertStage', $task->id), false);
+
+        foreach (range(2, 4) as $stage) {
+            $this->post("/collection/tasks/{$task->id}/update-stage", ['details' => ''])->assertSessionHas('success');
+            $this->assertSame($stage, (int) $task->fresh()->current_stage);
+        }
+        $this->post("/collection/tasks/{$task->id}/update-stage")->assertSessionHas('error');
+
+        $this->post("/collection/tasks/{$task->id}/update-status", ['status' => 'Selesai'])->assertSessionHas('success');
+        $this->assertSame('Selesai', $task->fresh()->status);
+        $this->assertSame('Tidak ada catatan.', $task->logs()->where('action', 'Lanjut ke Tahap Berikutnya')->first()->details);
+    }
+
+    public function test_extension_decisions_are_logged(): void
+    {
+        $approved = $this->makeTask();
+        $rejected = $this->makeTask();
+        foreach ([$approved, $rejected] as $task) {
+            $task->extensionRequests()->create([
+                'requested_by' => $this->collector->id,
+                'new_deadline' => now()->addDays(20)->toDateString(),
+                'reason' => 'x',
+            ]);
+        }
+
+        $this->actingAs($this->sales)->post('/sales/extensions/' . $approved->extensionRequests()->first()->id . '/approve');
+        $this->actingAs($this->sales)->post('/sales/extensions/' . $rejected->extensionRequests()->first()->id . '/reject');
+
+        $this->assertTrue($approved->logs()->where('action', 'Perpanjangan Disetujui')->exists());
+        $this->assertTrue($rejected->logs()->where('action', 'Perpanjangan Ditolak')->exists());
+    }
+
+    public function test_failed_login_shows_error_and_keeps_email(): void
+    {
+        $this->from('/')->post('/login', ['email' => $this->sales->email, 'password' => 'salah'])
+            ->assertRedirect('/')
+            ->assertSessionHasErrors('email');
+
+        $this->get('/')->assertSee('Email atau password salah.')->assertSee('value="' . $this->sales->email . '"', false);
+    }
+
     public function test_deleting_task_removes_stored_files(): void
     {
         $task = $this->makeTask();

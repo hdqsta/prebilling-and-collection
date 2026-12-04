@@ -54,7 +54,31 @@
                     </ul>
                 </div>
             </div>
-            
+
+            <div class="card bg-light mb-4">
+                <div class="card-body">
+                    <h5 class="card-title">Tahap Pekerjaan</h5>
+                    <div class="progress mb-3" role="progressbar" aria-label="Tahap pekerjaan" aria-valuenow="{{ $task->current_stage }}" aria-valuemin="1" aria-valuemax="4">
+                        <div class="progress-bar" style="width: {{ $task->current_stage * 25 }}%">Tahap {{ $task->current_stage }} dari 4</div>
+                    </div>
+                    @if ($task->status === 'Selesai')
+                        <p class="text-muted mb-0">Pekerjaan sudah selesai. Ubah status ke "Dalam Proses" untuk mengubah tahap.</p>
+                    @else
+                        <form method="POST" class="row g-2 align-items-center">
+                            @csrf
+                            <div class="col-md">
+                                <label for="stage-details" class="visually-hidden">Catatan tahap (opsional)</label>
+                                <input type="text" class="form-control" id="stage-details" name="details" placeholder="Catatan tahap (opsional)">
+                            </div>
+                            <div class="col-auto">
+                                <button type="submit" class="btn btn-outline-secondary" formaction="{{ route('collection.tasks.revertStage', $task->id) }}" @disabled($task->current_stage <= 1)>&larr; Tahap Sebelumnya</button>
+                                <button type="submit" class="btn btn-primary" formaction="{{ route('collection.tasks.updateStage', $task->id) }}" @disabled($task->current_stage >= 4)>Tahap Berikutnya &rarr;</button>
+                            </div>
+                        </form>
+                    @endif
+                </div>
+            </div>
+
             <hr>
 
             <div class="row">

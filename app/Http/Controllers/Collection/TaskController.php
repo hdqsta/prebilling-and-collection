@@ -104,7 +104,7 @@ class TaskController extends Controller
             'task_id' => $task->id,
             'user_id' => Auth::id(),
             'action' => 'Perbarui Status',
-            'details' => $request->input('details', 'Tidak ada catatan.'),
+            'details' => $request->input('details') ?: 'Tidak ada catatan.',
         ]);
 
         return redirect()->route('collection.tasks.show', $task->id)->with('success', 'Status pekerjaan berhasil diperbarui!');
@@ -159,7 +159,7 @@ class TaskController extends Controller
                 'task_id' => $task->id,
                 'user_id' => Auth::id(),
                 'action' => 'Lanjut ke Tahap Berikutnya',
-                'details' => $request->input('details', 'Tidak ada catatan.'),
+                'details' => $request->input('details') ?: 'Tidak ada catatan.',
             ]);
 
             return redirect()->route('collection.tasks.show', $task->id)->with('success', 'Pekerjaan berhasil dilanjutkan ke tahap berikutnya!');
@@ -190,7 +190,7 @@ class TaskController extends Controller
                 'task_id' => $task->id,
                 'user_id' => Auth::id(),
                 'action' => 'Kembali ke Tahap Sebelumnya',
-                'details' => $request->input('details', 'Tidak ada catatan.'),
+                'details' => $request->input('details') ?: 'Tidak ada catatan.',
             ]);
 
             return redirect()->route('collection.tasks.show', $task->id)->with('success', 'Pekerjaan berhasil dikembalikan ke tahap sebelumnya!');
