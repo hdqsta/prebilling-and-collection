@@ -41,8 +41,8 @@ Route::middleware(['auth', 'role:sales'])->prefix('sales')->group(function () {
     Route::get('/tasks/{task}', [TaskController::class, 'show'])->name('sales.tasks.show');
 
     // Rute untuk menyetujui dan menolak perpanjangan
-    Route::post('/extensions/{request}/approve', [TaskController::class, 'approveExtension'])->name('sales.extensions.approve');
-    Route::post('/extensions/{request}/reject', [TaskController::class, 'rejectExtension'])->name('sales.extensions.reject');
+    Route::post('/extensions/{extension}/approve', [TaskController::class, 'approveExtension'])->name('sales.extensions.approve');
+    Route::post('/extensions/{extension}/reject', [TaskController::class, 'rejectExtension'])->name('sales.extensions.reject');
 
     
     // Rute baru untuk download file

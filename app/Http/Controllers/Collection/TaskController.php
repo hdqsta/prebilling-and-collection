@@ -10,6 +10,7 @@ use App\Models\TaskFile;
 use App\Models\TaskLog;
 use App\Models\ExtensionRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Carbon\Carbon;
 
@@ -76,9 +77,7 @@ class TaskController extends Controller
 
     public function show(Task $task)
     {
-        if (Auth::id() !== $task->assigned_to) {
-            abort(403, 'Anda tidak diizinkan mengakses pekerjaan ini.');
-        }
+        Gate::authorize('work', $task);
         return view('collection.task-detail', compact('task'));
     }
 
@@ -89,9 +88,7 @@ class TaskController extends Controller
             'details' => 'nullable|string'
         ]);
 
-        if (Auth::id() !== $task->assigned_to) {
-            abort(403, 'Anda tidak diizinkan mengubah status pekerjaan ini.');
-        }
+        Gate::authorize('work', $task);
 
         if ($request->input('status') === 'Selesai' && $task->current_stage < 4) {
             return redirect()->route('collection.tasks.show', $task->id)->with('error', 'Pekerjaan hanya bisa diselesaikan setelah mencapai Tahap 4.');
@@ -112,9 +109,7 @@ class TaskController extends Controller
 
     public function requestExtension(Request $request, Task $task)
     {
-        if (Auth::id() !== $task->assigned_to) {
-            abort(403, 'Anda tidak diizinkan mengajukan perpanjangan untuk pekerjaan ini.');
-        }
+        Gate::authorize('work', $task);
 
         $validated = $request->validate([
             'new_deadline' => 'required|date|after:' . $task->deadline,
@@ -147,9 +142,7 @@ class TaskController extends Controller
             'details' => 'nullable|string'
         ]);
 
-        if (Auth::id() !== $task->assigned_to) {
-            abort(403, 'Anda tidak diizinkan mengubah tahap pekerjaan ini.');
-        }
+        Gate::authorize('work', $task);
 
         if ($task->current_stage < 4) {
             $task->current_stage += 1;
@@ -174,9 +167,7 @@ class TaskController extends Controller
             'details' => 'nullable|string'
         ]);
         
-        if (Auth::id() !== $task->assigned_to) {
-            abort(403, 'Anda tidak diizinkan mengubah tahap pekerjaan ini.');
-        }
+        Gate::authorize('work', $task);
 
         if ($task->status === 'Selesai') {
             return redirect()->route('collection.tasks.show', $task->id)->with('error', 'Ubah status ke "Dalam Proses" dulu sebelum kembali ke tahap sebelumnya.');
@@ -201,18 +192,14 @@ class TaskController extends Controller
 
     public function downloadFile(TaskFile $file)
     {
-        if (Auth::id() !== $file->task->assigned_to) {
-            abort(403, 'Anda tidak diizinkan mengunduh file ini.');
-        }
+        Gate::authorize('work', $file->task);
 
         return Storage::disk('public')->download($file->file_path, $file->file_name);
     }
     
     public function uploadFile(Request $request, Task $task)
     {
-        if (Auth::id() !== $task->assigned_to) {
-            abort(403, 'Anda tidak diizinkan mengunggah dokumen ke pekerjaan ini.');
-        }
+        Gate::authorize('work', $task);
 
         $validatedData = $request->validate([
             'collection_files' => 'required|array',
@@ -236,9 +223,7 @@ class TaskController extends Controller
 
     public function replaceFile(Request $request, Task $task)
     {
-        if (Auth::id() !== $task->assigned_to) {
-            abort(403, 'Anda tidak diizinkan mengganti dokumen pekerjaan ini.');
-        }
+        Gate::authorize('work', $task);
 
         $validatedData = $request->validate([
             'new_collection_files' => 'required|array',
@@ -267,9 +252,7 @@ class TaskController extends Controller
 
     public function togglePriority(Task $task)
     {
-        if (Auth::id() !== $task->assigned_to) {
-            abort(403, 'Anda tidak diizinkan mengubah prioritas pekerjaan ini.');
-        }
+        Gate::authorize('work', $task);
 
         $task->is_manual_priority = !$task->is_manual_priority;
         $task->save();
