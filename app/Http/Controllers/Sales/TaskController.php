@@ -184,6 +184,13 @@ public function approveExtension(ExtensionRequest $request)
         $request->status = 'Approved';
         $request->approved_by = Auth::id();
         $request->save();
+
+        TaskLog::create([
+            'task_id' => $task->id,
+            'user_id' => Auth::id(),
+            'action' => 'Perpanjangan Disetujui',
+            'details' => "Deadline baru: {$request->new_deadline}",
+        ]);
     });
 
     return redirect()->route('sales.dashboard')->with('success', 'Permintaan perpanjangan waktu berhasil disetujui!');
@@ -197,6 +204,13 @@ public function rejectExtension(ExtensionRequest $request)
     $request->status = 'Rejected';
     $request->approved_by = Auth::id();
     $request->save();
+
+    TaskLog::create([
+        'task_id' => $request->task_id,
+        'user_id' => Auth::id(),
+        'action' => 'Perpanjangan Ditolak',
+        'details' => "Permintaan deadline {$request->new_deadline} ditolak.",
+    ]);
 
     return redirect()->route('sales.dashboard')->with('success', 'Permintaan perpanjangan waktu berhasil ditolak!');
 }
