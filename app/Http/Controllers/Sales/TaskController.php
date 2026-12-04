@@ -8,6 +8,8 @@ use App\Models\Task;
 use App\Models\TaskFile;
 use App\Models\TaskLog;
 use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -19,14 +21,7 @@ class TaskController extends Controller
 {
     public function index(Request $request)
     {
-        $tasks = Task::with('assignedTo')
-            ->where('created_by', Auth::id())
-            ->when($request->filled('search'), fn ($q) => $q->where('customer_name', 'like', '%'.$request->input('search').'%'))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->input('status')))
-            ->when($request->filled('assigned_to'), fn ($q) => $q->where('assigned_to', $request->input('assigned_to')))
-            ->orderBy('deadline')
-            ->paginate(10)
-            ->withQueryString();
+        $tasks = $this->filteredTasks($request)->paginate(10)->withQueryString();
 
         $collectionUsers = User::where('role', 'collection')->orderBy('name')->get();
 
@@ -35,6 +30,28 @@ class TaskController extends Controller
             ->get();
 
         return view('sales.dashboard', compact('tasks', 'extensionRequests', 'collectionUsers'));
+    }
+
+    /**
+     * Laporan PDF dengan filter yang sama seperti dashboard.
+     */
+    public function exportPdf(Request $request)
+    {
+        $tasks = $this->filteredTasks($request)->get();
+
+        $pdf = Pdf::loadView('sales.report-pdf', [
+            'tasks' => $tasks,
+            'summary' => $tasks->countBy('status'),
+            'overdue' => $tasks->where('status', '!=', 'Selesai')->filter(fn ($t) => Carbon::parse($t->deadline)->isBefore(today()))->count(),
+            'filters' => array_filter([
+                'Nama pelanggan' => $request->input('search'),
+                'Status' => $request->input('status'),
+                'PIC' => $request->filled('assigned_to') ? User::find($request->input('assigned_to'))?->name : null,
+            ]),
+            'generatedAt' => now(),
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf->download('laporan-pekerjaan-'.now()->format('Y-m-d').'.pdf');
     }
 
     public function create()
@@ -174,6 +191,16 @@ class TaskController extends Controller
         Gate::authorize('manage', $file->task);
 
         return Storage::disk('public')->download($file->file_path, $file->file_name);
+    }
+
+    private function filteredTasks(Request $request)
+    {
+        return Task::with('assignedTo')
+            ->where('created_by', Auth::id())
+            ->when($request->filled('search'), fn ($q) => $q->where('customer_name', 'like', '%'.$request->input('search').'%'))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->input('status')))
+            ->when($request->filled('assigned_to'), fn ($q) => $q->where('assigned_to', $request->input('assigned_to')))
+            ->orderBy('deadline');
     }
 
     private function taskRules(?Task $task = null): array

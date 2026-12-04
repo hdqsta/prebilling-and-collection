@@ -22,6 +22,7 @@ Route::middleware(['auth', 'role:sales'])->prefix('sales')->group(function () {
     Route::get('/dashboard', [TaskController::class, 'index'])->name('sales.dashboard');
 
     Route::get('/tasks/create', [TaskController::class, 'create'])->name('sales.tasks.create');
+    Route::get('/tasks/export-pdf', [TaskController::class, 'exportPdf'])->name('sales.tasks.exportPdf');
     Route::post('/tasks', [TaskController::class, 'store'])->name('sales.tasks.store');
     Route::get('/tasks/{task}', [TaskController::class, 'show'])->name('sales.tasks.show');
     Route::get('/tasks/{task}/edit', [TaskController::class, 'edit'])->name('sales.tasks.edit');

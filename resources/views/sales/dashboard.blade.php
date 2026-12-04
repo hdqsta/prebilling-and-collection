@@ -142,6 +142,12 @@
             <a href="{{ route('sales.dashboard') }}" class="btn btn-outline-secondary">Reset</a>
         </div>
     </form>
+    <div class="text-end mb-3">
+        {{-- Membawa filter yang sedang aktif ke laporan --}}
+        <a href="{{ route('sales.tasks.exportPdf', request()->only(['search', 'status', 'assigned_to'])) }}" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-file-earmark-pdf me-1"></i>Export PDF
+        </a>
+    </div>
 
     <div class="card mb-5">
         <div class="card-body p-0">

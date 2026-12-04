@@ -12,6 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\View;
 use Tests\TestCase;
 
 class TaskWorkflowTest extends TestCase
@@ -431,6 +432,32 @@ class TaskWorkflowTest extends TestCase
         $this->assertSame('admin', $this->sales->fresh()->role);
 
         $this->artisan('user:make-admin', ['email' => 'tidakada@example.com'])->assertFailed();
+    }
+
+    public function test_sales_can_export_filtered_tasks_as_pdf(): void
+    {
+        $this->makeTask(['customer_name' => 'PT Masuk Laporan', 'status' => 'Dalam Proses']);
+        $this->makeTask(['customer_name' => 'PT Tidak Masuk', 'status' => 'Selesai']);
+        Task::factory()->create(['customer_name' => 'PT Milik Sales Lain', 'status' => 'Dalam Proses']);
+
+        // Tangkap data yang benar-benar dikirim controller ke template PDF
+        $rendered = null;
+        View::composer('sales.report-pdf', function ($view) use (&$rendered) {
+            $rendered = $view->getData();
+        });
+
+        $this->actingAs($this->sales);
+        $this->get('/sales/dashboard?status=Dalam+Proses')->assertSee('/sales/tasks/export-pdf?status=Dalam%20Proses', false);
+
+        $response = $this->get('/sales/tasks/export-pdf?status=Dalam+Proses');
+        $response->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+        $this->assertStringContainsString('laporan-pekerjaan-', $response->headers->get('content-disposition'));
+
+        $this->assertSame(['PT Masuk Laporan'], $rendered['tasks']->pluck('customer_name')->all());
+        $this->assertSame(['Status' => 'Dalam Proses'], $rendered['filters']);
+
+        $this->actingAs($this->collector)->get('/sales/tasks/export-pdf')->assertForbidden();
     }
 
     public function test_deleting_task_removes_stored_files(): void
