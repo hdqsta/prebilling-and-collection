@@ -426,12 +426,27 @@ class TaskWorkflowTest extends TestCase
         ])->assertSessionHasNoErrors();
     }
 
-    public function test_make_admin_command_promotes_existing_user(): void
+    public function test_make_admin_command_promotes_existing_or_creates_new_admin(): void
     {
         $this->artisan('user:make-admin', ['email' => $this->sales->email])->assertSuccessful();
         $this->assertSame('admin', $this->sales->fresh()->role);
 
-        $this->artisan('user:make-admin', ['email' => 'tidakada@example.com'])->assertFailed();
+        $this->artisan('user:make-admin', ['email' => 'bos@example.com'])
+            ->expectsQuestion('Nama', 'Bos')
+            ->expectsQuestion('Password (min. 8 karakter)', 'rahasia123')
+            ->expectsQuestion('Ulangi password', 'rahasia123')
+            ->assertSuccessful();
+        $admin = User::where('email', 'bos@example.com')->firstOrFail();
+        $this->assertSame('admin', $admin->role);
+        $this->assertTrue(Hash::check('rahasia123', $admin->password));
+
+        // Password beda / terlalu pendek ditolak dan tidak membuat user
+        $this->artisan('user:make-admin', ['email' => 'gagal@example.com'])
+            ->expectsQuestion('Nama', 'Gagal')
+            ->expectsQuestion('Password (min. 8 karakter)', 'pendek')
+            ->expectsQuestion('Ulangi password', 'beda')
+            ->assertFailed();
+        $this->assertDatabaseMissing('users', ['email' => 'gagal@example.com']);
     }
 
     public function test_sales_can_export_filtered_tasks_as_pdf(): void
