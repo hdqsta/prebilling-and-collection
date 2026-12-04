@@ -25,3 +25,7 @@ Thumbs.db
 
 # Catatan pribadi (MVP & TODO)
 NOTES.md
+
+# Claude Code
+Claude outputs/
+.claude/
